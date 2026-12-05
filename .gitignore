@@ -35,11 +35,8 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# databases
-*.db
-*.sql
-
-/src/generated/prisma
+# prisma
+/src/generated/prisma/
 
 certificates
 .env*
