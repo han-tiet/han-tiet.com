@@ -80,9 +80,6 @@
     "typescript": "^5",
     "vitest": "^4.1.11"
   },
-  "prisma": {
-    "schema": "prisma/schema.prisma"
-  },
   "lint-staged": {
     "*.{js,ts,jsx,tsx,json,css,md}": [
       "prettier --write"

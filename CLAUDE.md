@@ -19,7 +19,7 @@ npx vitest run src/lib/classifyError.test.ts   # single file; add -t "<name>" fo
 npm run test:e2e     # playwright test (starts npm run dev if it isn't already running)
 npm run test:e2e:ui  # playwright UI mode
 npx prisma generate  # also runs on postinstall; client output is src/generated/prisma (gitignored)
-npx prisma migrate dev
+npx prisma db pull # syncs auth.prisma with tables
 ```
 
 `next.config.ts` sets `typescript.ignoreBuildErrors: true`, so `npm run build` will not catch type errors — run `npx tsc --noEmit` to type-check.
@@ -48,7 +48,8 @@ npx prisma migrate dev
 
 - Better Auth (`src/lib/auth.ts` server, `src/lib/auth-client.ts` client) with the Spotify social provider. Its `basePath` is `/projects/spotify-artist-collage/api/auth`, served by the catch-all handler in `src/app/projects/spotify-artist-collage/api/auth/[...all]/route.ts`.
 - Allowed hosts, trusted origins and the OAuth redirect URI are built from `NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL`, `NEXT_PUBLIC_VERCEL_BRANCH_URL` and `NEXT_PUBLIC_HOST` (local dev host). Login breakage is usually one of these being wrong.
-- Sessions are stored in Postgres via Prisma 7 (`prisma/schema.prisma`, Better Auth's User/Session/Account/Verification models). `src/lib/prisma.ts` uses the `@prisma/adapter-pg` driver adapter and imports from the generated client at `src/generated/prisma/client`.
+- Sessions are stored in Postgres via Prisma 7 (`prisma/schema/auth.prisma` and the SQL files define the tables.
+- Better Auth's User/Session/Account/Verification models). `src/lib/prisma.ts` uses the `@prisma/adapter-pg` driver adapter and imports from the generated client at `src/generated/prisma/client`.
 - The collage page is a server component that checks the session, gets the Spotify access token via `auth.api.getAccessToken`, and calls the Spotify Web API directly.
 
 ### GIFHunter
