@@ -1,0 +1,168 @@
+// Kelmarsh wind-farm dashboard models.
+//
+// SQL-first: the tables are defined in db/kelmarsh-dashboard/*.sql and this
+// file must describe exactly what those files create. After applying the SQL,
+// `npm run db:kelmarsh:pull` should leave this file unchanged apart from
+// formatting. Edit names here only through @map / @@map, which pulls preserve.
+//
+// Units live in the signals table and the column comments (007), not in the
+// SCADA field names. Turbine fields carry their unit in the name instead.
+
+/// Status of an alarm or stop, as written in the Status_Kelmarsh_*.csv files.
+enum EventStatus {
+  Informational
+  Stop
+  Warning
+  Communication
+
+  @@map("event_status")
+}
+
+/// IEC 61400-26 availability category. Mapped values keep the files' wording.
+enum IecCategory {
+  FullPerformance                 @map("Full Performance")
+  OutOfEnvironmentalSpecification @map("Out of Environmental Specification")
+  TechnicalStandby                @map("Technical Standby")
+  ForcedOutage                    @map("Forced outage")
+  ScheduledMaintenance            @map("Scheduled Maintenance")
+  OutOfElectricalSpecification    @map("Out of Electrical Specification")
+  RequestedShutdown               @map("Requested Shutdown")
+
+  @@map("iec_category")
+}
+
+/// One row per turbine, from Kelmarsh_WT_static.csv.
+model Turbine {
+  /// Turbine number (Kelmarsh 1 -> 1), set by the import, not generated,
+  /// so ids stay stable across reloads.
+  id                       Int      @id @db.SmallInt
+  title                    String   @unique
+  alternativeTitle         String   @unique @map("alternative_title")
+  identity                 String   @unique
+  windFarm                 String   @map("wind_farm")
+  manufacturer             String
+  model                    String
+  ratedPowerKw             Int      @map("rated_power_kw")
+  hubHeightM               Float    @map("hub_height_m") @db.Real
+  rotorDiameterM           Float    @map("rotor_diameter_m") @db.Real
+  latitude                 Float
+  longitude                Float
+  elevationM               Float    @map("elevation_m") @db.Real
+  country                  String
+  /// Written day-first (15/04/2016) in the source file.
+  commercialOperationsDate DateTime @map("commercial_operations_date") @db.Date
+
+  scada10Min   Scada10Min[]
+  statusEvents StatusEvent[]
+  scadaDaily   ScadaDaily[]
+
+  @@map("turbines")
+}
+
+/// One row per turbine per 10-minute interval.
+/// Capacity factor is not stored: energyExport / (ratedPowerKw / 6).
+model Scada10Min {
+  turbineId                   Int      @map("turbine_id") @db.SmallInt
+  /// Start of the 10-minute interval, UTC.
+  ts                          DateTime @db.Timestamptz(6)
+  windSpeed                   Float?   @map("wind_speed") @db.Real
+  /// Can be negative when the idle turbine draws power.
+  power                       Float?   @db.Real
+  energyExport                Float?   @map("energy_export") @db.Real
+  energyImport                Float?   @map("energy_import") @db.Real
+  /// Fraction from 0 to 1, not a percentage.
+  dataAvailability            Float?   @map("data_availability") @db.Real
+  potentialPowerDefault       Float?   @map("potential_power_default") @db.Real
+  lostProductionTotal         Float?   @map("lost_production_total") @db.Real
+  lostProductionToDowntime    Float?   @map("lost_production_to_downtime") @db.Real
+  /// Negative when the turbine beats its power curve.
+  lostProductionToPerformance Float?   @map("lost_production_to_performance") @db.Real
+
+  turbine Turbine @relation(fields: [turbineId], references: [id], onDelete: Restrict)
+
+  @@id([turbineId, ts])
+  @@index([ts], type: Brin)
+  @@map("scada_10min")
+}
+
+/// One row per alarm or stop, from the Status_Kelmarsh_*.csv files.
+model StatusEvent {
+  id                      Int          @id @default(autoincrement())
+  turbineId               Int          @map("turbine_id") @db.SmallInt
+  startTs                 DateTime     @map("start_ts") @db.Timestamptz(6)
+  /// Null while the event is still ongoing.
+  endTs                   DateTime?    @map("end_ts") @db.Timestamptz(6)
+  /// Generated column (end_ts - start_ts in seconds). Read-only: never set it.
+  durationSeconds         Int?         @map("duration_seconds")
+  status                  EventStatus
+  code                    Int
+  /// Blank for some events in the source files.
+  iecCategory             IecCategory? @map("iec_category")
+  serviceContractCategory String?      @map("service_contract_category")
+
+  turbine    Turbine    @relation(fields: [turbineId], references: [id], onDelete: Restrict)
+  statusCode StatusCode @relation(fields: [code], references: [code], onDelete: Restrict)
+
+  /// Events crossing New Year appear in two years' files; this keeps reloads idempotent.
+  @@unique([turbineId, startTs, code])
+  @@map("status_events")
+}
+
+/// Status code lookup: one message per code.
+model StatusCode {
+  code    Int    @id
+  message String
+
+  statusEvents StatusEvent[]
+
+  @@map("status_codes")
+}
+
+/// UI metadata for each Scada10Min measurement column.
+model Signal {
+  /// The scada_10min column name, e.g. "wind_speed".
+  key               String  @id
+  /// Null for metrics Greenbyte computes (not in the mapping file).
+  greenbyteSignalId Int?    @unique @map("greenbyte_signal_id")
+  greenbyteTitle    String  @map("greenbyte_title")
+  manufacturerTitle String? @map("manufacturer_title")
+  label             String
+  unit              String?
+  description       String?
+  displayOrder      Int     @map("display_order") @db.SmallInt
+
+  @@map("signals")
+}
+
+/// Daily rollup per turbine, refreshed from scada_10min by a SQL file after each load.
+/// Used as input in calculating displayed values
+model ScadaDaily {
+  turbineId Int      @map("turbine_id") @db.SmallInt
+  /// UTC day.
+  day       DateTime @db.Date
+
+  /// Number of scada_10min rows for the day (max 144). Flags incomplete days
+  /// and weights daily averages when combining them into months.
+  sampleCount                 Int    @map("sample_count") @db.SmallInt
+  /// Sums in kWh. Null when every row that day was missing (NaN), so
+  /// "no data" stays distinct from zero output.
+  energyExport                Float? @map("energy_export") @db.Real
+  energyImport                Float? @map("energy_import") @db.Real
+  /// Sum of potential_power_default / 6 (kW over 10 minutes -> kWh).
+  potentialEnergy             Float? @map("potential_energy") @db.Real
+  lostProductionTotal         Float? @map("lost_production_total") @db.Real
+  lostProductionToDowntime    Float? @map("lost_production_to_downtime") @db.Real
+  lostProductionToPerformance Float? @map("lost_production_to_performance") @db.Real
+  /// Mean of non-null rows.
+  windSpeedAvg                Float? @map("wind_speed_avg") @db.Real
+  /// Sum of wind_speed^3 per row, for wind kinetic energy (the mean wind
+  /// speed cubed would understate it). Double precision: sums reach ~10^6.
+  windSpeedCubedSum           Float? @map("wind_speed_cubed_sum")
+  /// Mean of non-null rows, fraction from 0 to 1.
+  dataAvailabilityAvg         Float? @map("data_availability_avg") @db.Real
+
+  turbine Turbine @relation(fields: [turbineId], references: [id], onDelete: Restrict)
+
+  @@id([turbineId, day])
+  @@map("scada_daily")
+}
