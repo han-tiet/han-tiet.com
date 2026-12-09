@@ -4,7 +4,11 @@
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack --experimental-https",
-    "postinstall": "npx prisma generate",
+    "postinstall": "prisma generate && npm run db:kelmarsh:generate",
+    "db:kelmarsh:execute": "prisma db execute --config prisma.kelmarsh.config.ts",
+    "db:kelmarsh:pull": "prisma db pull --config prisma.kelmarsh.config.ts",
+    "db:kelmarsh:generate": "prisma generate --config prisma.kelmarsh.config.ts",
+    "db:kelmarsh:psql": "set -a; source .env.development.local; set +a; psql \"$KELMARSH_POSTGRES_URL\"",
     "build": "next build",
     "start": "next start",
     "lint": "npx eslint .",
