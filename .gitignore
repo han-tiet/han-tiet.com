@@ -37,6 +37,7 @@ next-env.d.ts
 
 # prisma
 /src/generated/prisma/
+/src/generated/prisma/kelmarsh/
 
 certificates
 .env*
@@ -47,3 +48,7 @@ certificates
 # Playwright
 /test-results/
 /playwright-report/
+
+# Kelmarsh data
+/db/kelmarsh-dashboard/data/Kelmarsh_*
+/db/kelmarsh-dashboard/data/Kelmarsh_*_.csv
