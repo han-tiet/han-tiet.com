@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { PrismaClient } from "@/generated/prisma/kelmarsh/client";
+import { PrismaClient } from "@/generated/prisma/kelmarsh-dashboard/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 
 // key of type of global differs from auth to avoid clashing if
