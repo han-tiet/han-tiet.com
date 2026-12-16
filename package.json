@@ -9,6 +9,7 @@
     "db:kelmarsh:pull": "prisma db pull --config prisma.kelmarsh.config.ts",
     "db:kelmarsh:generate": "prisma generate --config prisma.kelmarsh.config.ts",
     "db:kelmarsh:psql": "dotenv -e .env.development.local -- sh -c 'psql \"$KELMARSH_POSTGRES_URL\"'",
+    "db:kelmarsh:load": "dotenv -e .env.development.local -- bash db/kelmarsh-dashboard/load_data.sh",
     "build": "next build",
     "start": "next start",
     "lint": "npx eslint .",
