@@ -9,12 +9,11 @@ INSERT INTO scada_daily (
 )
 SELECT
   turbine_id,
-  -- TODO(human): three expressions, in this order:
-  --   1. the UTC calendar day of ts
+  -- The UTC calendar day of ts
   (ts AT TIME ZONE 'UTC')::date,
-  --   2. potential energy for the day in kWh, from potential_power_default (kW)
+  -- Potential energy for the day in kWh, from potential_power_default (kW)
   sum(potential_power_default) / 6,
-  --   3. the day's sum of wind_speed cubed, in double precision
+  -- The day's sum of wind_speed cubed, in double precision
   sum(wind_speed::double precision ^ 3),
   -- sum() and avg() below skip NULLs and return NULL when every value is NULL.
   count(*),
