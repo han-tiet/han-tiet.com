@@ -1,21 +1,21 @@
-import "dotenv/config";
+import "server-only";
 import { PrismaClient } from "@/generated/prisma/kelmarsh-dashboard/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 
-// key of type of global differs from auth to avoid clashing if
-// both clients are imported in one file
-const globalForKelmarsh = global as unknown as {
+const connectionString = process.env.KELMARSH_DATABASE_URL_POOLED;
+if (!connectionString)
+  throw new Error("KELMARSH_DATABASE_URL_POOLED is not set");
+
+// One client per server process. In dev, hot reloads re-run this module, so
+// the client is kept on global. This to avoid opening a new pool each time.
+const globalForKelmarsh = globalThis as unknown as {
   kelmarshPrisma?: PrismaClient;
 };
 
 // new PrismaPg call only runs when no cached client exists
 const prisma =
   globalForKelmarsh.kelmarshPrisma ??
-  new PrismaClient({
-    adapter: new PrismaPg({
-      connectionString: process.env.KELMARSH_DATABASE_URL_POOLED!,
-    }),
-  });
+  new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
 
 if (process.env.NODE_ENV !== "production")
   globalForKelmarsh.kelmarshPrisma = prisma;
