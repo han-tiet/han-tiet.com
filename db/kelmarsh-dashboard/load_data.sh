@@ -17,27 +17,34 @@
 # as errors, and -o pipefail makes a pipeline fail if any part of it fails (so
 # a psql error at the bottom is not hidden by the pipe).
 set -euo pipefail
-cd "$(dirname "$0")" # psql runs the \copy programs from here, so data/ resolves
+
+# set working directory to folder script is in. 
+# psql runs the \copy programs from here, so data/ resolves
+cd "$(dirname "$0")"
 
 # The first argument (--dry-run, --print or nothing). ${1:-} gives "" when no
 # argument was passed, which set -u would otherwise reject.
 mode=${1:-}
-# A glob with no matches expands to nothing, not to the literal pattern
-# text, so an empty data/ gives empty arrays and the check below catches it.
+
+# enable nullglob. A glob with no matches expands to "", so an empty data/ gives empty arrays. 
+# nullglob catches this and outputs nothing instead.
 shopt -s nullglob
+
 # Bash arrays of every matching CSV path, one element per file, e.g.
 # data/Kelmarsh_SCADA_2017_3083/Turbine_Data_Kelmarsh_1_2017-01-01_-_2018-01-01_228.csv
 scada_files=(data/Kelmarsh_SCADA_*/Turbine_Data_Kelmarsh_*.csv)
 status_files=(data/Kelmarsh_SCADA_*/Status_Kelmarsh_*.csv)
+
 # ${#array[@]} is the element count; (( )) evaluates it as arithmetic.
-# Stop with an error (on stderr, via >&2) if either kind of file is missing.
+# Stop with an error (>&2 converts stdout to stderror) if either kind of file is missing.
 if ((${#scada_files[@]} == 0 || ${#status_files[@]} == 0)); then
   echo "No Kelmarsh CSVs found under db/kelmarsh-dashboard/data/Kelmarsh_SCADA_*/" >&2
   exit 1
 fi
 
 # "…/Turbine_Data_Kelmarsh_3_2017-…csv" -> 3
-# basename drops the folders; =~ matches a regex and stores the capture group
+# basename strips leading dir path, leaving just the file names; 
+# =~ matches a regex and stores the capture group
 # ([0-9]+) in BASH_REMATCH[1], which is echoed only if the match succeeded.
 turbine_number() {
   [[ $(basename "$1") =~ _Kelmarsh_([0-9]+)_ ]] && echo "${BASH_REMATCH[1]}"
