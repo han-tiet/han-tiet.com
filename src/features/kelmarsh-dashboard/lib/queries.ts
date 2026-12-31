@@ -5,7 +5,7 @@ import { capacityFactor, HOURS_PER_SAMPLE, windEnergyKwh } from "./metrics";
 
 // Part of every cache key. Change it after reloading data and redeploy, so
 // no old results are served.
-const DATA_VERSION = "2017-v1";
+const DATA_VERSION = "2017-2020-v1";
 
 /** Cache a query until the "kelmarsh" tag is revalidated or DATA_VERSION changes. */
 function cached<Args extends unknown[], Result>(
